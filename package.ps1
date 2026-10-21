@@ -4,6 +4,11 @@ $lock = Get-Content -LiteralPath (Join-Path $root 'sources.lock.json') -Raw | Co
 $id = $lock.buildId
 & (Join-Path $root 'verify-build.ps1')
 $dist = Join-Path $root 'dist'
+$zip = Join-Path $dist "$id.zip"
+$sourceArchive = Join-Path $dist "$id-sources.tar.xz"
+foreach ($archive in @($zip, $sourceArchive)) {
+    if (Test-Path -LiteralPath $archive) { throw "Release archive already exists; do not overwrite published builds: $archive" }
+}
 $package = Join-Path $root "work/package/$id"
 $sourcePackage = Join-Path $root "work/source-package/$id-sources"
 foreach ($path in @($dist, "$package/bin", "$package/build-info", "$sourcePackage/sources", "$sourcePackage/build-info")) {
@@ -42,16 +47,16 @@ Copy-Item -LiteralPath "$package/NOTICE.txt" -Destination $sourcePackage
 # Preserve configuration and versions; omit the noisy build transcript and local diagnostics.
 foreach ($file in Get-ChildItem -LiteralPath "$root/work/logs" -File | Where-Object { $_.Name -ne 'build.log' -and $_.Name -ne 'config.log' }) {
     $text = Get-Content -LiteralPath $file.FullName -Raw
-    $text = $text.Replace($root.Replace('\', '/'), '/build/moniv-ffmpeg').Replace($root, '/build/moniv-ffmpeg')
-    $text = $text -replace '/d/tauriProjects/moniv/app/src-tauri/target/moniv-ffmpeg', '/build/moniv-ffmpeg'
+    $normalizedRoot = $root.Replace('\', '/')
+    $msysRoot = '/' + $normalizedRoot.Substring(0, 1).ToLowerInvariant() + $normalizedRoot.Substring(2)
+    $text = $text.Replace($normalizedRoot, '/build/moniv-ffmpeg').Replace($root, '/build/moniv-ffmpeg')
+    $text = $text.Replace($msysRoot, '/build/moniv-ffmpeg')
     foreach ($destination in @($package, $sourcePackage)) {
         [IO.File]::WriteAllText("$destination/build-info/$($file.Name)", $text, [Text.UTF8Encoding]::new($false))
     }
 }
-$zip = Join-Path $dist "$id.zip"
-if (Test-Path -LiteralPath $zip) { throw 'Release ZIP already exists; do not overwrite published builds.' }
 Compress-Archive -LiteralPath $package -DestinationPath $zip -CompressionLevel Optimal
-& tar.exe -cJf "$dist/$id-sources.tar.xz" -C "$root/work/source-package" "$id-sources"
+& tar.exe -cJf $sourceArchive -C "$root/work/source-package" "$id-sources"
 if ($LASTEXITCODE -ne 0) { throw 'Source packaging failed' }
 Copy-Item -LiteralPath "$package/COPYING.GPLv3" -Destination $dist
 $hashes = foreach ($file in Get-ChildItem -LiteralPath $dist -File | Where-Object { $_.Name -ne 'SHA256SUMS' } | Sort-Object Name) {

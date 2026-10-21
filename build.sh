@@ -6,7 +6,7 @@ cd "$ROOT"
 PREFIX="$ROOT/work/prefix"
 JOBS=${JOBS:-8}
 export LC_ALL=C
-export SOURCE_DATE_EPOCH=1761670777
+export SOURCE_DATE_EPOCH=1787323120
 export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
 export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
 mkdir -p "$PREFIX" work/logs
@@ -17,7 +17,7 @@ gcc --version > work/logs/compiler.txt
 # Build dependencies from the exact source archives recorded in sources.lock.json.
 cmake -S work/src/zlib -B work/zlib -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
-  -DBUILD_SHARED_LIBS=OFF
+  -DZLIB_BUILD_SHARED=OFF -DZLIB_BUILD_STATIC=ON -DZLIB_BUILD_TESTING=OFF
 cmake --build work/zlib --target zlibstatic --parallel "$JOBS"
 mkdir -p "$PREFIX/include" "$PREFIX/lib"
 cp work/zlib/libzs.a "$PREFIX/lib/libz.a"

@@ -5,6 +5,17 @@ Windows x64用の、MoniVが使う機能に限定したFFmpeg / ffprobeです。
 このリポジトリのビルド・検証・梱包スクリプトもGPL-3.0-or-laterで提供します。
 ライセンス全文は`licenses/FFmpeg-COPYING.GPLv3`を参照してください。
 
+## 現在のビルド
+
+`moniv-ffmpeg-8.0.3-win64-gpl-r1` は、FFmpeg 8.0.3、libvpx 1.17.0、
+zlib 1.3.2を使用します。x264は前回と同じコミットを維持しています。
+上流タグ、ソースコミット、取得ファイルのSHA-256は`sources.lock.json`にあります。
+
+FFmpegのIAMF解析とswscaleの修正、libvpxのVP9デコードなどの修正を取り込みます。
+ネットワーク無効とコーデックの許可リストは維持しています。
+libvpx更新には画像の幅・高さの扱いの変更も含まれるため、MoniVの実動画検査を
+公開前に実施してください。
+
 ## 配布と対応ソース
 
 Releaseごとに、バイナリZIP、対応ソース`-sources.tar.xz`、`SHA256SUMS`をセットで提供します。

@@ -1,6 +1,13 @@
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $ffmpeg = Join-Path $root 'work/bin/ffmpeg.exe'
+$lock = Get-Content -LiteralPath (Join-Path $root 'sources.lock.json') -Raw | ConvertFrom-Json
+$ffmpegSource = $lock.sources | Where-Object { $_.name -eq 'ffmpeg' }
+$versionOutput = & $ffmpeg -hide_banner -version 2>&1
+if ($LASTEXITCODE -ne 0) { throw 'Cannot read FFmpeg version' }
+if ($versionOutput[0] -notlike "ffmpeg version $($ffmpegSource.version)-moniv-*") {
+    throw "FFmpeg binary does not match the pinned source version: $($versionOutput[0])"
+}
 $expected = @{
     encoders = @('libx264', 'png', 'rawvideo', 'wrapped_avframe')
     decoders = @('h264', 'libvpx-vp9', 'vp9')
@@ -26,4 +33,4 @@ foreach ($tool in @('ffmpeg', 'ffprobe')) {
             $dll -notmatch '^api-ms-win-[a-z0-9-]+\.dll$') { throw "Review non-allowlisted DLL: $dll" }
     }
 }
-Write-Output 'PASS: codec allowlists, file/pipe-only protocols, Windows system DLL imports.'
+Write-Output 'PASS: pinned FFmpeg version, codec allowlists, file/pipe-only protocols, Windows system DLL imports.'
