@@ -5,3 +5,4 @@
 *.ps1 text eol=lf
 THIRD-PARTY-LICENSES.txt text eol=lf
 licenses/** text eol=lf
+*.yml text eol=lf

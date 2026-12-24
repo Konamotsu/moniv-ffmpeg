@@ -10,9 +10,6 @@ $files = [ordered]@{
     'FFmpeg-COPYING.LGPLv3' = 'work/src/ffmpeg/COPYING.LGPLv3'
     'FFmpeg-LICENSE' = 'work/src/ffmpeg/LICENSE.md'
     'x264-COPYING' = 'work/src/x264/COPYING'
-    'libvpx-LICENSE' = 'work/src/libvpx/LICENSE'
-    'libvpx-PATENTS' = 'work/src/libvpx/PATENTS'
-    'zlib-LICENSE' = 'work/src/zlib/LICENSE'
 }
 foreach ($item in $files.GetEnumerator()) {
     Copy-Item -LiteralPath (Join-Path $root $item.Value) -Destination (Join-Path $licenses $item.Key)

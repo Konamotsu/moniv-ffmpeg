@@ -21,7 +21,9 @@ foreach ($source in $lock.sources) {
     }
     Copy-Item -LiteralPath $path -Destination "$sourcePackage/sources"
 }
-Copy-Item -Path "$root/work/bin/*.exe" -Destination "$package/bin"
+foreach ($executable in @('ffmpeg.exe','ffprobe.exe')) {
+    Copy-Item -LiteralPath "$root/work/bin/$executable" -Destination "$package/bin"
+}
 foreach ($file in @('README.md', 'sources.lock.json', 'THIRD-PARTY-LICENSES.txt')) {
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination $package
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination $sourcePackage
@@ -37,7 +39,7 @@ MoniV FFmpeg $id
 FFmpeg is distributed as a separate command-line program under GPL-3.0-or-later.
 Corresponding Source (including dependency sources and build scripts):
 https://github.com/Konamotsu/moniv-ffmpeg/releases/tag/$id
-Download the $id-sources.tar.xz asset on that page.
+https://github.com/Konamotsu/moniv-ffmpeg/releases/download/$id/$id-sources.tar.xz
 Copyright and component licenses: THIRD-PARTY-LICENSES.txt
 GNU GPL version 3: COPYING.GPLv3
 This software is provided without warranty.

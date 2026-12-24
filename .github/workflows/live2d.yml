@@ -1,0 +1,88 @@
+name: Publish MoniV FFmpeg for Live2D
+on:
+  push:
+    branches: [publish/live2d-9.1-r1]
+permissions:
+  contents: read
+env:
+  BUILD_ID: moniv-ffmpeg-9.1-live2d-win64-gpl-r1
+jobs:
+  build:
+    if: github.repository == 'Konamotsu/moniv-ffmpeg'
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch and verify source archives
+        shell: pwsh
+        run: |
+          if ((Get-Content sources.lock.json -Raw | ConvertFrom-Json).buildId -ne $env:BUILD_ID) { throw 'Wrong build ID' }
+          ./prepare-sources.ps1
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        id: msys2
+        with:
+          msystem: UCRT64
+          path-type: strict
+          update: true
+          install: >-
+            make diffutils tar xz perl
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-pkgconf
+      - name: Compile
+        shell: msys2 {0}
+        run: bash ./build.sh
+      - name: Check licenses, test alpha round trip and package
+        shell: pwsh
+        env:
+          MSYS_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          ./collect-licenses.ps1 -MsysRoot $env:MSYS_ROOT
+          ./package.ps1
+          if ((Get-FileHash dist/COPYING.GPLv3).Hash -ne '8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903') { throw 'Unexpected GPL text' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 2
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Verify release files
+        working-directory: dist
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          unzip -t "$BUILD_ID.zip" >/dev/null
+          tar -tJf "$BUILD_ID-sources.tar.xz" > ../sources-list.txt
+          grep -Fx "$BUILD_ID-sources/build.sh" ../sources-list.txt
+          grep -Fx "$BUILD_ID-sources/sources/ffmpeg-dc3fa0e87b48589707bc623570a95329e43e1021.tar.gz" ../sources-list.txt
+          grep -Fx "$BUILD_ID-sources/sources/x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee.tar.gz" ../sources-list.txt
+      - name: Create a new release with the corresponding source
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > ../notes.md <<'EOF'
+          Windows x64 command-line tools for Live2D conversion. FFmpeg 9.1 maintenance branch and x264, licensed under GPL-3.0-or-later. File and pipe I/O only. No network or audio codecs. This build replaces the legacy WebM workflow with RGBA input, FFV1 intermediates and H.264/MP4 output. The older tools remain available in their original releases.
+
+          Download the ZIP for ffmpeg and ffprobe. The matching **-sources.tar.xz** file includes the complete corresponding sources of FFmpeg and x264, build and packaging scripts, configuration and license notices, at no additional charge. Use that file for rebuilding. GitHub's automatic source snapshots contain the build project only.
+
+          構成部品のソースとビルド手順は **-sources.tar.xz** から無償で取得できます。ライセンスは ZIP と対応ソースに同梱しています。
+
+          SHA-256
+          EOF
+          sed 's/^/    /' SHA256SUMS >> ../notes.md
+          gh release create "$BUILD_ID" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "MoniV FFmpeg 9.1 Live2D Windows x64 GPL r1" --notes-file ../notes.md \
+            "$BUILD_ID.zip" "$BUILD_ID-sources.tar.xz" COPYING.GPLv3 SHA256SUMS
